@@ -1,0 +1,38 @@
+- op: replace
+  path: /spec/nova/template/metadataServiceTemplate/enabled
+  value: true
+# Metadata is served by the neutron-ovn-agent metadata extension on the EDPM
+# nodes (neutron-ovn-azN, agent_extensions = metadata,ovn-bgp), so each chassis
+# must resolve and reach the nova_metadata_host from
+# nova-metadata-neutron-config. The ctlplane DNS zone for openstack.svc is
+# served from the dns-svc DNSData, which only carries the internal services
+# published as LoadBalancers on the internalapi network. As a ClusterIP,
+# nova-metadata-internal is absent from that zone and the ovn-agent fails with
+# "Failed to resolve 'nova-metadata-internal.openstack.svc'": the metadata
+# proxy answers 503 to every guest and cloud-init never receives the SSH key.
+# Port 8775 is unique on the shared 172.17.0.80, so allow-shared-ip is safe.
+- op: add
+  path: /spec/nova/template/metadataServiceTemplate/override
+  value:
+    service:
+      metadata:
+        annotations:
+          metallb.universe.tf/address-pool: internalapi
+          metallb.universe.tf/allow-shared-ip: internalapi
+          metallb.universe.tf/loadBalancerIPs: 172.17.0.80
+      spec:
+        type: LoadBalancer
+- op: remove
+  path: /spec/nova/template/cellTemplates/cell1/metadataServiceTemplate
+- op: remove
+  path: /spec/nova/template/cellTemplates/cell2
+- op: remove
+  path: /spec/nova/template/cellTemplates/cell3
+- op: remove
+  path: /spec/rabbitmq/templates/rabbitmq-cell2
+- op: remove
+  path: /spec/rabbitmq/templates/rabbitmq-cell3
+- op: remove
+  path: /spec/galera/templates/openstack-cell2
+- op: remove
+  path: /spec/galera/templates/openstack-cell3
